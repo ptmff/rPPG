@@ -165,8 +165,7 @@ class Frequencydomain_FFN(nn.Module):
 
         x_fre = torch.stack([x_real, x_imag], dim=-1).float()
         x_fre = torch.view_as_complex(x_fre)
-        x = torch.fft.ifft(x_fre, dim=1, norm="ortho")
-        x = x.to(torch.float32)
+        x = torch.fft.ifft(x_fre, dim=1, norm="ortho").real.to(torch.float32)
 
         x = self.fc2(x.transpose(1, 2)).transpose(1, 2)
         return x

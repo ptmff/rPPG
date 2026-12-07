@@ -1,6 +1,7 @@
 numpy
 scipy
-opencv-python>=4.8
-mediapipe>=0.10  # FaceMesh skin regions; without it YuNet rectangles are used
+opencv-contrib-python>=4.8
+mediapipe>=0.10   # optional FaceMesh for the OpenCV interface
 torch>=2.1        # RhythmMamba only; POS runs without it
 pytest            # tests
+aiohttp>=3.12,<4   # local web interface

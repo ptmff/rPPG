@@ -95,6 +95,7 @@ class FaceTracker:
         self.face = None       # smoothed [x, y, w, h, 5 landmarks (x, y)...] in full-res pixels
         self.crop_box = None   # smoothed square crop box (cx, cy, side)
         self.missed = 0
+        self.face_count = 0
         self.raw = None        # last raw detection (before smoothing)
         if mesh is None:
             mesh = mesh_available()
@@ -109,7 +110,8 @@ class FaceTracker:
         small = cv2.resize(frame_bgr, (self.det_width, int(round(h * scale))))
         self.det.setInputSize((small.shape[1], small.shape[0]))
         _, faces = self.det.detect(small)
-        if faces is None or len(faces) == 0:
+        self.face_count = 0 if faces is None else len(faces)
+        if self.face_count == 0:
             self.missed += 1
             if self.missed > 15:  # ~0.5 s without a face: drop the track
                 self.face, self.crop_box, self.landmarks = None, None, None
@@ -194,11 +196,19 @@ class FaceTracker:
 
     def mean_rgb(self, frame_bgr):
         """Pixel-count-weighted mean RGB over all skin regions, or None."""
-        px = [p for p in self.region_pixels(frame_bgr) if len(p)]
-        px = np.concatenate(px) if px else np.zeros((0, 3))
-        if len(px) < 50:
-            return None
-        return px.mean(axis=0)[::-1]  # BGR -> RGB
+        mean, _ = self.skin_rgb(frame_bgr)
+        return mean
+
+    def skin_rgb(self, frame_bgr):
+        """Return the aggregate colour and separate traces in REGIONS order."""
+        patches = self.region_pixels(frame_bgr)
+        count = sum(map(len, patches))
+        mean = np.concatenate(patches).mean(axis=0)[::-1] if count >= 50 else None
+        regions = np.full((len(REGIONS), 3), np.nan)
+        for index, pixels in enumerate(patches[:len(REGIONS)]):
+            if len(pixels) >= 30:
+                regions[index] = pixels.mean(axis=0)[::-1]
+        return mean, regions
 
     def background_rgb(self, frame_bgr):
         """Mean RGB of two strips left and right of the face crop, or NaNs. The background

@@ -57,7 +57,7 @@ def estimate_hr(bvp, fs, lo=F_LO, hi=F_HI):
         return float("nan"), float("-inf"), f, p
     k = np.flatnonzero(band)[np.argmax(p[band])]
     # Parabolic interpolation between FFT bins
-    if 0 < k < len(p) - 1:
+    if 0 < k < len(p) - 1 and band[k - 1] and band[k + 1]:
         a, b, c = np.log(p[k - 1:k + 2] + 1e-20)
         shift = 0.5 * (a - c) / (a - 2 * b + c) if (a - 2 * b + c) != 0 else 0.0
     else:

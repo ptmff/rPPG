@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ориентировочная оценка пульса с помощью камеры">
+  <title>rPPG — измерение пульса</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="rPPG, главная"><span class="brand-mark" aria-hidden="true"></span>rPPG</a>
+      <span class="header-note">Исследовательский прототип</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <h1>Пульс по камере</h1>
+      <p>Измерьте пульс с веб-камеры или откройте видеозапись лица.</p>
+    </div>
+    <div class="workspace">
+      <section class="camera card" aria-labelledby="camera-title">
+        <div class="card-heading">
+          <h2 id="camera-title">Камера</h2>
+          <span class="camera-label" id="camera-state">Выключена</span>
+        </div>
+        <div class="viewport">
+          <video id="preview" autoplay muted playsinline aria-label="Изображение с камеры" hidden></video>
+          <canvas id="face-overlay" class="face-overlay" aria-hidden="true"></canvas>
+          <div id="guide" class="guide" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="preview-placeholder" id="preview-placeholder">Здесь появится изображение</div>
+        </div>
+        <div class="camera-actions">
+          <button type="button" class="button button-start" id="start">Начать измерение</button>
+          <button type="button" class="button button-stop" id="stop" hidden>Остановить</button>
+          <button type="button" class="button button-stop" id="open-file">Открыть видео</button>
+          <button type="button" class="button button-example" id="example">Демо без камеры</button>
+          <input type="file" id="file" accept="video/*" hidden>
+        </div>
+        <div class="privacy">
+          <p>Кадры обрабатываются на этом компьютере и не сохраняются.</p>
+        </div>
+      </section>
+
+      <section class="measurement card" aria-labelledby="measurement-title">
+        <div class="card-heading">
+          <h2 id="measurement-title">Частота пульса</h2>
+          <span id="quality" class="quality" hidden></span>
+        </div>
+        <div class="reading" aria-live="off"><span id="bpm">—</span><span class="unit">уд/мин</span></div>
+        <progress id="progress" max="10" value="0" aria-label="Накопление сигнала"></progress>
+        <p id="elapsed" class="elapsed" hidden></p>
+        <div class="status" role="status" aria-atomic="true">
+          <strong id="status-title">Готово к измерению</strong>
+          <p id="status-help">Расположите лицо в центре кадра и постарайтесь сидеть спокойно.</p>
+        </div>
+        <div class="method">
+          <label for="method">Метод измерения</label>
+          <select id="method">
+            <option value="">По умолчанию</option>
+            <option value="pos">POS с проверкой CHROM</option>
+            <option value="rm">RhythmMamba · экспериментальный</option>
+          </select>
+        </div>
+        <p class="summary" id="summary" hidden></p>
+        <div class="history" id="history" hidden>
+          <h3>Последние оценки</h3>
+          <canvas id="chart" width="360" height="62" role="img"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <aside class="guidance" aria-labelledby="guide-title">
+      <h2 id="guide-title">Условия измерения</h2>
+      <ul>
+        <li>Ровный свет спереди</li>
+        <li>Лицо целиком в кадре</li>
+        <li>Спокойное положение головы</li>
+      </ul>
+    </aside>
+    <footer>Оценка ориентировочная и не предназначена для диагностики.</footer>
+  </main>
+</body>
+</html>
