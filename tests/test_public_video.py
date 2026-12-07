@@ -10,7 +10,7 @@ from eval import video_frames
 from rppg.methods.pos import POS
 from rppg.session import MeasurementSession
 
-DEFAULT_CLIP = Path(__file__).resolve().parents[1] / "web" / "sample_video_2.mp4"
+DEFAULT_CLIP = Path(__file__).with_name("fixtures") / "sample_video_2.mp4"
 CLIP = Path(os.environ.get("RPPG_TEST_CLIP", DEFAULT_CLIP))
 pytestmark = pytest.mark.skipif(not CLIP.is_file(), reason="Set RPPG_TEST_CLIP to VitalLens sample_video_2.mp4")
 

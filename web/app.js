@@ -4,9 +4,6 @@ const byId = (id) => document.getElementById(id);
 const video = byId("preview");
 const startButton = byId("start");
 const stopButton = byId("stop");
-const openFileButton = byId("open-file");
-const exampleButton = byId("example");
-const fileInput = byId("file");
 const summary = byId("summary");
 const progress = byId("progress");
 const method = byId("method");
@@ -47,10 +44,6 @@ const states = {
   unavailable: ["Камера недоступна в этой вкладке", "Откройте сайт в браузере на локальном адресе или через HTTPS."],
   interrupted: ["Связь с обработкой прервалась", "Проверьте, что локальный сервер запущен, затем повторите измерение."],
   ended: ["Камера отключилась", "Проверьте подключение камеры и начните измерение заново."],
-  finished: ["Запись закончилась", "Можно открыть другое видео или начать измерение с камеры."],
-  loading_example: ["Открываем демозапись", "Если пример ещё не установлен, он загрузится с GitHub (16 МБ)."],
-  example_error: ["Пример недоступен", "Проверьте подключение к интернету или выберите «Открыть видео» для локальной записи."],
-  invalid_video: ["Не удалось прочитать видео", "Откройте видеофайл в формате, который поддерживает этот браузер."],
   stopped: ["Измерение остановлено", "Камера выключена. Можно начать новый замер."],
 };
 
@@ -154,8 +147,8 @@ function drawFace(box) {
   faceContext.clearRect(0, 0, width, height);
   byId("guide").hidden = Boolean(box);
   const label = byId("camera-state");
-  if (active?.stream || active?.fileURL) {
-    label.textContent = box ? "Лицо найдено" : (active.fileURL ? "Видеозапись" : "Камера включена");
+  if (active?.stream) {
+    label.textContent = box ? "Лицо найдено" : "Камера включена";
   }
   if (!box || !Number.isFinite(scale)) return;
 
@@ -164,13 +157,13 @@ function drawFace(box) {
   const [x, y, w, h] = box;
   faceContext.strokeStyle = "#84f4d0";
   faceContext.lineWidth = 2;
-  const left = active?.fileURL ? x : 1 - x - w;
+  const left = 1 - x - w;
   faceContext.strokeRect((width - imageWidth) / 2 + left * imageWidth,
     (height - imageHeight) / 2 + y * imageHeight, w * imageWidth, h * imageHeight);
 }
 
 function showCamera(on) {
-  byId("camera-state").textContent = on ? (active?.fileURL ? "Видеозапись" : "Включена") : "Выключена";
+  byId("camera-state").textContent = on ? "Включена" : "Выключена";
   byId("camera-state").classList.toggle("active", on);
   byId("preview-placeholder").hidden = on;
   video.hidden = !on;
@@ -188,23 +181,14 @@ function stop(state, focus = false) {
   }
   video.pause();
   video.srcObject = null;
-  if (session?.fileURL) {
-    video.removeAttribute("src");
-    video.load();
-    URL.revokeObjectURL(session.fileURL);
-  }
-  video.classList.remove("recording");
-  exampleButton.hidden = false;
-  openFileButton.hidden = false;
   startButton.hidden = false;
   stopButton.hidden = true;
   method.disabled = false;
-  byId("camera-title").textContent = "Камера";
   showCamera(false);
   drawFace(null);
   drawHistory([]);
   render({ state });
-  summary.hidden = !session || !["finished", "stopped"].includes(state);
+  summary.hidden = !session || state !== "stopped";
   if (!summary.hidden) {
     summary.textContent = session.count
       ? "Последняя подтверждённая оценка — " + Math.round(session.lastReading.bpm) +
@@ -288,13 +272,9 @@ function connect(session) {
       progress.max = result.window;
       render({ state: "collecting" });
       capture(session);
-      if (session.fileURL) video.play().catch(() => {
-        if (active === session) stop("invalid_video", true);
-      });
     } else {
       drawFace(result.face);
       render(result);
-      if (session.ended) stop("finished", true);
     }
   });
   const disconnected = () => {
@@ -307,9 +287,9 @@ function connect(session) {
   }, 250);
 }
 
-async function start(file, example = false) {
+async function start() {
   if (active) return;
-  if (!file && !example && !navigator.mediaDevices?.getUserMedia) {
+  if (!navigator.mediaDevices?.getUserMedia) {
     stop("unavailable", true);
     return;
   }
@@ -317,47 +297,11 @@ async function start(file, example = false) {
     events: new AbortController(), count: 0, method: method.value, history: [], waiting: false, lastSample: null, lastMediaTime: -Infinity, nextMediaTime: -Infinity,
   };
   active = session;
-  exampleButton.hidden = true;
-  openFileButton.hidden = true;
   summary.hidden = true;
   method.disabled = true;
   startButton.hidden = true;
   stopButton.hidden = false;
   stopButton.focus();
-  if (example) {
-    render({ state: "loading_example" });
-    const timer = setTimeout(() => session.events.abort(), 90000);
-    try {
-      const response = await fetch("/example.mp4", {
-        signal: session.events.signal, credentials: "omit", referrerPolicy: "no-referrer",
-      });
-      if (!response.ok) throw new Error("Example download failed");
-      file = await response.blob();
-    } catch {
-      if (active === session) stop("example_error", true);
-      return;
-    } finally {
-      clearTimeout(timer);
-    }
-    if (active !== session) return;
-  }
-  if (file) {
-    render({ state: "connecting" });
-    session.fileURL = URL.createObjectURL(file);
-    const options = { signal: session.events.signal };
-    video.addEventListener("error", () => stop("invalid_video", true), options);
-    video.addEventListener("ended", () => {
-      session.ended = true;
-      if (!session.waiting) stop("finished", true);
-    }, options);
-    byId("camera-title").textContent = example ? "Демо · VitalLens" : "Видеозапись";
-    video.classList.add("recording");
-    video.autoplay = false;
-    video.src = session.fileURL;
-    showCamera(true);
-    connect(session);
-    return;
-  }
   render({ state: "requesting" });
 
   try {
@@ -390,14 +334,7 @@ async function start(file, example = false) {
   }
 }
 
-startButton.addEventListener("click", () => start());
-exampleButton.addEventListener("click", () => start(null, true));
-openFileButton.addEventListener("click", () => fileInput.click());
-fileInput.addEventListener("change", () => {
-  const file = fileInput.files[0];
-  fileInput.value = "";
-  if (file) start(file);
-});
+startButton.addEventListener("click", start);
 stopButton.addEventListener("click", () => stop("stopped", true));
 window.addEventListener("pagehide", () => {
   if (active) stop("stopped");

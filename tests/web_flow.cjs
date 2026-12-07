@@ -4,8 +4,8 @@ const { chromium } = require("playwright");
 const { resolve } = require("node:path");
 
 async function main() {
-  const [clip, camera] = process.argv.slice(2);
-  assert.ok(clip && camera, "Pass sample_video_2.mp4 and its Y4M conversion");
+  const [camera] = process.argv.slice(2);
+  assert.ok(camera, "Pass the Y4M conversion of VitalLens sample_video_2.mp4");
   const browser = await chromium.launch({
     ...(process.env.CHROME_BIN && { executablePath: process.env.CHROME_BIN }),
     chromiumSandbox: true,
@@ -37,36 +37,37 @@ async function main() {
       assert.ok(bpm >= 54 && bpm <= 68, "Unexpected sample pulse: " + bpm);
       return bpm;
     };
-    const open = async () => {
-      const chooser = page.waitForEvent("filechooser");
-      await page.getByRole("button", { name: "Открыть видео" }).click();
-      await (await chooser).setFiles(clip);
-    };
-    await open();
-    const fileBpm = await read();
-    await status("Запись закончилась");
+    assert.equal(await page.locator('input[type="file"], #open-file, #example').count(), 0);
     assert.equal(await page.evaluate(() => window.cameraCalls), 0);
-    assert.match(await page.locator("#summary").innerText(), /подтверждённая оценка/);
-    assert.equal(await page.locator("#bpm").innerText(), "—");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
 
     const start = () => page.getByRole("button", { name: "Начать измерение" }).click();
     await start();
     const cameraBpm = await read();
     const track = await page.evaluateHandle(() => document.querySelector("video").srcObject.getVideoTracks()[0]);
+    const stop = () => page.getByRole("button", { name: "Остановить" }).click();
+    await stop();
+    await status("Измерение остановлено");
+    assert.equal(await track.evaluate(t => t.readyState), "ended");
+    assert.match(await page.locator("#summary").innerText(), /подтверждённая оценка/);
+    assert.equal(await page.locator("#bpm").innerText(), "—");
+    await start();
+    await status("Собираем сигнал");
+    const nextTrack = await page.evaluateHandle(() => document.querySelector("video").srcObject.getVideoTracks()[0]);
     await page.evaluate(() => window.measureSocket.close());
     await status("Связь с обработкой прервалась");
-    assert.equal(await track.evaluate(t => t.readyState), "ended");
+    assert.equal(await nextTrack.evaluate(t => t.readyState), "ended");
     await page.evaluate(() => { window.denyCamera = true; });
     await start();
     await status("Камера недоступна");
-    await open();
+    await page.evaluate(() => { window.denyCamera = false; });
+    await start();
     await status("Собираем сигнал");
     assert.equal(await page.locator("#bpm").innerText(), "—");
-    await page.getByRole("button", { name: "Остановить" }).click();
+    await stop();
     await status("Измерение остановлено");
     assert.deepEqual(errors, []);
-    console.log("File, virtual camera, disconnection, permission denial and restart passed.", {fileBpm, cameraBpm});
+    console.log("Virtual camera, stop, disconnection, permission denial and restart passed.", {cameraBpm});
   } finally {
     await browser.close();
   }

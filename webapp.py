@@ -16,9 +16,6 @@ from rppg.methods.pos import POS
 from rppg.session import MeasurementSession, WINDOW_SECONDS
 
 FRONTEND = Path(__file__).with_name("web")
-EXAMPLE_NAME = "sample_video_2.mp4"
-EXAMPLE_URL = ("https://raw.githubusercontent.com/Rouast-Labs/vitallens-python/"
-               "a19d08e7188f96bb33418f06dc95ebe9ea47afd5/examples/" + EXAMPLE_NAME)
 DEFAULT_WEIGHTS = Path(__file__).with_name("weights") / "PURE_cross_RhythmMamba.pth"
 HEADER = struct.Struct("<dHH")  # media time, width, height, then packed RGBA bytes
 MAX_SIDE = 320
@@ -81,16 +78,9 @@ async def frontend(request):
     return web.FileResponse(FRONTEND / name, headers={
         "Cache-Control": "no-store",
         "Permissions-Policy": "camera=(self), microphone=()",
-        "Content-Security-Policy": f"default-src 'self'; connect-src 'self' {EXAMPLE_URL}; media-src 'self' blob:; frame-ancestors 'none'",
+        "Content-Security-Policy": "default-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-ancestors 'none'",
         "X-Content-Type-Options": "nosniff",
     })
-
-
-async def example(request):
-    local = FRONTEND / EXAMPLE_NAME
-    if local.is_file():
-        return web.FileResponse(local)
-    raise web.HTTPFound(EXAMPLE_URL)
 
 
 async def measure(request):
@@ -168,7 +158,6 @@ def create_app(method, neural_model=None, default_method="pos"):
     app[SESSIONS] = set()
     app.router.add_get("/", frontend)
     app.router.add_get(r"/{asset:app\.js|styles\.css}", frontend)
-    app.router.add_get("/example.mp4", example)
     app.router.add_get("/measure", measure)
     app.on_shutdown.append(close_sessions)
     app.on_cleanup.append(close_executor)
